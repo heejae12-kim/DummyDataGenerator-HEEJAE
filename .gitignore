@@ -13,6 +13,9 @@ ipch/
 *.suo
 *.ncb
 
+# Generated DB files
+*.db
+
 # Build outputs
 *.obj
 *.pdb
