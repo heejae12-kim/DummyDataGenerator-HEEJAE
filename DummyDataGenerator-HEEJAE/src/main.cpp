@@ -1,6 +1,7 @@
 #include <iostream>
 #include <string>
 #include <format>
+#include <windows.h>
 #include "config/AppConfig.h"
 #include "db/Database.h"
 #include "generator/DummyDataGenerator.h"
@@ -17,6 +18,9 @@ static void printUsage() {
 }
 
 int main(int argc, char* argv[]) {
+    SetConsoleOutputCP(CP_UTF8);
+    SetConsoleCP(CP_UTF8);
+
     AppConfig cfg;
 
     for (int i = 1; i < argc; i++) {
