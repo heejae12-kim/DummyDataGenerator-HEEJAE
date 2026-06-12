@@ -19,6 +19,18 @@
 
 ---
 
+## 구현 대상 기능 (POC 범위)
+
+| 기능 | 관련 테이블 | 설명 |
+|------|------------|------|
+| 시료관리 | `sample_specs`, `lots` | 시료 사양 등록, 로트 현황 |
+| 주문 (접수/승인/거절) | `orders`, `order_items`, `customers` | 상태: RECEIVED → APPROVED/REJECTED → IN_PRODUCTION → COMPLETED → SHIPPED |
+| 모니터링 | `equipment`, `operators`, `quality_inspections` | 설비 가동 현황, 작업자, 품질 검사 결과 |
+| 출고처리 | `shipments` | COMPLETED/SHIPPED 주문에 대한 출고 정보 |
+| 생산라인 | `lots`, `process_steps` | IN_PROCESS 로트(현재 생산 중) + PLANNED 로트(대기 큐) |
+
+---
+
 ## 도메인: 반도체 시료 생산 주문 관리
 
 ### 핵심 엔티티
@@ -72,57 +84,40 @@
 
 ---
 
-## 프로젝트 구조 (목표)
+## 프로젝트 구조
 
 ```
 DummyDataGenerator-HEEJAE/
-├── CLAUDE.md                        ← 이 파일
+├── CLAUDE.md
 ├── DummyDataGenerator-HEEJAE.slnx
 └── DummyDataGenerator-HEEJAE/
     ├── DummyDataGenerator-HEEJAE.vcxproj
     ├── src/
-    │   ├── main.cpp                 ← 진입점, CLI 인터페이스
+    │   ├── main.cpp                          ← CLI 진입점
     │   ├── config/
-    │   │   └── AppConfig.h/.cpp     ← DB 연결 설정, 생성 수량 설정
+    │   │   └── AppConfig.h                   ← 설정 구조체
     │   ├── db/
-    │   │   ├── DBConnection.h/.cpp  ← DB 연결/해제, 트랜잭션 래퍼
-    │   │   └── DBInserter.h/.cpp    ← INSERT 실행 유틸리티
+    │   │   ├── Database.h/.cpp               ← SQLite3 래퍼
     │   ├── generator/
-    │   │   ├── CustomerGenerator.h/.cpp
-    │   │   ├── OrderGenerator.h/.cpp
-    │   │   ├── LotGenerator.h/.cpp
-    │   │   ├── WaferGenerator.h/.cpp
-    │   │   ├── ProcessStepGenerator.h/.cpp
-    │   │   ├── EquipmentGenerator.h/.cpp
-    │   │   ├── OperatorGenerator.h/.cpp
-    │   │   └── QualityInspectionGenerator.h/.cpp
+    │   │   └── DummyDataGenerator.h/.cpp     ← 전체 데이터 생성 로직
     │   └── util/
-    │       ├── RandomUtil.h/.cpp    ← 난수, 날짜 생성 헬퍼
-    │       └── StringUtil.h/.cpp   ← 코드/ID 포맷 헬퍼
-    └── third_party/                 ← 외부 라이브러리 (필요 시)
+    │       └── RandomUtil.h/.cpp             ← 난수·날짜 헬퍼
+    └── third_party/
+        ├── sqlite3.h                         ← 직접 다운로드 필요
+        ├── sqlite3.c                         ← 직접 다운로드 필요
+        └── README.md                         ← 다운로드 안내
 ```
 
 ---
 
 ## DB 연결 설정
 
-DB 종류가 결정되면 아래 항목을 업데이트한다.
+POC에서는 **SQLite3 (파일 DB)** 사용.  
+실 시스템 전환 시 `Database.h/.cpp`만 ODBC 또는 다른 드라이버로 교체하면 된다.
 
-```cpp
-// config/AppConfig.h 에서 관리
-struct DBConfig {
-    std::wstring driver;       // e.g., L"SQL Server", L"MySQL ODBC 8.0"
-    std::wstring server;       // e.g., L"localhost\\SQLEXPRESS"
-    std::wstring database;     // e.g., L"SampleMgmtDB"
-    std::wstring username;
-    std::wstring password;
-    int          port = 1433;
-};
-```
-
-- 연결 방식: ODBC (`SQLDriverConnect`) 우선 검토
-- 트랜잭션: 엔티티 그룹별 batch INSERT로 성능 확보
-- 오류 처리: INSERT 실패 시 해당 배치만 롤백, 로그 출력 후 계속 진행
+- DB 파일: 실행 디렉토리의 `semiconductor_dummy.db` (기본값, `--db`로 변경 가능)
+- 트랜잭션: 전체 생성을 단일 트랜잭션으로 감싸서 속도 확보
+- 오류 처리: INSERT 실패 시 stderr 출력 후 계속 진행 (롤백 없음, POC 수준)
 
 ---
 
@@ -185,13 +180,15 @@ DummyDataGenerator [옵션]
 
 ---
 
-## TODO (우선순위 순)
+## 빌드 전 필수 작업
 
-- [ ] DB 종류 확정 (MSSQL / MySQL / PostgreSQL / SQLite)
-- [ ] DB 스키마 DDL 작성
-- [ ] DBConnection 클래스 구현
-- [ ] 각 엔티티 Generator 클래스 구현
-- [ ] CLI 인터페이스 구현
-- [ ] config.json 기반 설정 로딩
-- [ ] dry-run 모드 구현
-- [ ] 생성 데이터 참조 무결성 검증
+1. [SQLite3 amalgamation 다운로드](https://www.sqlite.org/download.html)
+2. `sqlite3.h`, `sqlite3.c` 를 `third_party/` 폴더에 복사
+3. Visual Studio에서 빌드 (x64 Debug/Release)
+
+## TODO
+
+- [ ] sqlite3 amalgamation 다운로드 및 third_party/ 배치
+- [ ] 빌드 확인 (x64 Debug)
+- [ ] 실행 결과 DB를 DB Browser for SQLite 등으로 검증
+- [ ] 실 시스템 DB(MSSQL 등) 전환 시 Database.h/.cpp 교체
